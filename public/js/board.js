@@ -72,7 +72,7 @@ window.AmazeBoard = (function () {
       wrap.scrollLeft = (wrap.scrollWidth - wrap.clientWidth) / 2;
       wrap.scrollTop = (wrap.scrollHeight - wrap.clientHeight) / 2;
     }
-    if (window.ResizeObserver) new ResizeObserver(fitInitialView).observe(wrap);
+    if (window.ResizeObserver) new ResizeObserver(() => { fitInitialView(); if (typeof maybeShowTip === 'function') maybeShowTip(); }).observe(wrap);
     const zbtn = (txt, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'zbtn'; b.textContent = txt; b.setAttribute('aria-label', label); b.onclick = fn; return b; };
     const zin = zbtn('＋', T('board.zoomIn'), () => applyZoom(zoom + 0.75));
     const zout = zbtn('－', T('board.zoomOut'), () => applyZoom(zoom - 0.75));
@@ -91,17 +91,25 @@ window.AmazeBoard = (function () {
     // 首次橫向遊玩：提示可以旋轉盤面。只出現一次（出現當下就記錄），不擋操作，可關閉，玩家按過旋轉也會消失。
     const TIP_KEY = 'amaze.rotTip';
     let tipEl = null;
-    function hideTip() { if (tipEl) { tipEl.remove(); tipEl = null; if (bar) bar.classList.remove('hasRotTip'); } }
+    // 矮橫向的側欄很窄，改用短句；同時讓 ↻ 鍵發亮，指出要按哪一顆
+    const shortLand = () => window.matchMedia('(max-height:520px) and (orientation:landscape)').matches;
+    const tipText = () => T(shortLand() ? 'board.rotTipShort' : 'board.rotTip');
+    function hideTip() { zrot.classList.remove('nudge'); if (tipEl) { tipEl.remove(); tipEl = null; if (bar) bar.classList.remove('hasRotTip'); } }
     function maybeShowTip() {
-      if (tipEl || !bar || savedRot() !== null || wrap.clientWidth <= wrap.clientHeight) return;
+      if (tipEl || !bar || !state || savedRot() !== null || wrap.clientWidth <= wrap.clientHeight) return;
+      // 只在「轉 90 度會明顯變大」的盤面提示；本來就橫的盤面不用打擾
+      const W = state.w * C, H = state.h * C, cw = wrap.clientWidth, ch = wrap.clientHeight;
+      const fitNow = rot ? Math.min(cw / (H + 24), ch / (W + 24)) : Math.min(cw / (W + 24), ch / (H + 24));
+      const fitTurn = rot ? Math.min(cw / (W + 24), ch / (H + 24)) : Math.min(cw / (H + 24), ch / (W + 24));
+      if (fitTurn < fitNow * 1.25) return;
       try { if (localStorage.getItem(TIP_KEY)) return; localStorage.setItem(TIP_KEY, '1'); } catch (e) { return; }
       tipEl = document.createElement('div'); tipEl.className = 'rotTip'; tipEl.setAttribute('role', 'note');
-      const tx = document.createElement('span'); tx.textContent = T('board.rotTip');
+      const tx = document.createElement('span'); tx.textContent = tipText(); zrot.classList.add('nudge');
       const x = document.createElement('button'); x.type = 'button'; x.className = 'rotTipX'; x.textContent = '✕'; x.setAttribute('aria-label', T('board.rotTipClose')); x.onclick = hideTip;
       tipEl.append(tx, x); bar.classList.add('hasRotTip'); bar.insertBefore(tipEl, bar.firstChild);
       setTimeout(hideTip, 15000);
     }
-    window.I18N.onChange(() => { if (tipEl) { tipEl.firstChild.textContent = T('board.rotTip'); tipEl.lastChild.setAttribute('aria-label', T('board.rotTipClose')); } });
+    window.I18N.onChange(() => { if (tipEl) { tipEl.firstChild.textContent = tipText(); tipEl.lastChild.setAttribute('aria-label', T('board.rotTipClose')); } });
     // 滑鼠 Ctrl＋滾輪、雙指捏合、鍵盤 + / - / 0 也能縮放
     wrap.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); applyZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
     const pts = new Map(); let d0 = 0, z0 = 1;

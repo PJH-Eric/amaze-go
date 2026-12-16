@@ -801,6 +801,10 @@ html:lang(en) .home-support .support-label[lang="en"] { display: inline; }
 
 /* 局內畫面（第二輪）：旋轉盤面、回全圖、點選時的白色路徑描邊 */
 .zbtn.zrot.on{background:var(--sky);border-color:var(--sky);color:#fff}
+/* 旋轉提示出現時，↻ 鍵輕輕發亮，指出要按哪一顆 */
+.zbtn.zrot.nudge{border-color:var(--sky);box-shadow:0 0 0 3px rgba(120,190,240,.45);animation:zrotNudge 1.4s ease-in-out infinite}
+@keyframes zrotNudge{50%{box-shadow:0 0 0 7px rgba(120,190,240,.18)}}
+@media (prefers-reduced-motion:reduce){.zbtn.zrot.nudge{animation:none}}
 .zbar.inbar{flex-wrap:wrap;justify-content:center}
 .arrow .outline{fill:none;stroke:#fff;stroke-width:15.5;stroke-linecap:round;stroke-linejoin:round;opacity:0;filter:drop-shadow(0 0 1.4px rgba(90,50,80,.75));pointer-events:none}
 .arrow.picked .outline,.snake .outline.on{opacity:1}
@@ -812,4 +816,13 @@ html:lang(en) .home-support .support-label[lang="en"] { display: inline; }
   #game .zbar.inbar{flex-wrap:nowrap;flex:0 0 auto;gap:4px}
   #game .zbar.inbar .zbtn{width:44px;height:44px;font-size:22px}
   #game .zbtn.zrot:not(.on){display:none}
+}
+/* 手機矮橫向：右側欄縮窄（縮放鍵排成 2×2、按鈕跟著收窄），把寬度還給棋盤 */
+@media (max-height:520px) and (orientation:landscape){
+  #game .bottombar{width:100px;gap:5px}
+  #game .bottombar .btn{min-width:0;width:100%;min-height:42px;padding-inline:6px;font-size:14px}
+  #game .zbar.inbar{display:grid;grid-template-columns:repeat(2,44px);gap:5px;justify-content:center}
+  #game .zbar.inbar .zbtn{width:44px;height:44px;font-size:22px}
+  #game .rotTip{padding:4px 0 4px 8px;font-size:12px;border-radius:12px}
+  #game .rotTipX{width:32px;height:44px;margin:-4px 0 -4px -4px;font-size:14px}
 }
