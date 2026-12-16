@@ -60,6 +60,7 @@
       <h1 id="homeTitle" data-i18n="home.title">箭頭解密</h1>
       <p class="sub" data-i18n="home.sub">Amaze GO・點一點，讓箭頭飛出去</p>
       <div class="menu">
+        <button class="btn primary big" id="continueBtn" type="button" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4.5l12 7.5-12 7.5z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="tx"><b data-i18n="home.continue.t">繼續闖關</b><small id="continueDesc"></small></span></button>
         <button class="btn primary big" id="storyBtn" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z" fill="#fff" stroke="#fff" stroke-linejoin="round"/></svg></span><span class="tx"><b data-i18n="home.story.t">闖關模式</b><small data-i18n="home.story.d">單人・五種難度各 300 關・共 1,500 關</small></span></button>
         <button class="btn big randomMode" id="randomBtn" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="#ad8be8"/><g fill="#fff"><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="8" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></g></svg></span><span class="tx"><b data-i18n="random.title">單機隨機模式</b><small data-i18n="random.menu">選擇難度・隨機盤面・自由挑戰</small></span></button>
         <button class="btn big" id="vsAiBtn" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="4" fill="#7fd6c2"/><circle cx="9.5" cy="13" r="1.6" fill="#fff"/><circle cx="14.5" cy="13" r="1.6" fill="#fff"/><path d="M12 8V4.5" stroke="#7fd6c2" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.8" r="1.5" fill="#7fd6c2"/></svg></span><span class="tx"><b data-i18n="home.vsai.t">對戰模式・對電腦</b><small data-i18n="home.vsai.d">1～3 位電腦・可選 1～5 盤・累計分數</small></span></button>
@@ -111,6 +112,7 @@
     <div class="prog" aria-hidden="true"><i id="progFill"></i></div>
     <div class="boardWrap"><svg id="board" role="group" aria-label="棋盤" data-i18n-attr="aria-label=game.board"></svg></div>
     <div class="live" id="live" aria-live="polite"></div>
+    <div class="blockTip" id="blockTip" hidden aria-hidden="true"><span data-i18n="say.blockTip">紅框的箭頭擋住了它，先讓紅框箭頭飛走</span></div>
     <footer class="bottombar">
       <button class="btn" id="hintBtn" type="button"><span data-i18n="game.hint">提示</span> <span id="hintCount"></span></button>
       <button class="btn" id="restartBtn" type="button" data-i18n="game.restart">重來</button>

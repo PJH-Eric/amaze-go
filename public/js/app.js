@@ -32,6 +32,7 @@
     if (window.ServerOutage) window.ServerOutage.setScreen(id);
     SCREENS.forEach((s) => { $('#' + s).hidden = s !== id; });
     document.body.dataset.screen = id;
+    if (id === 'home') renderContinue();
     if (id === 'levels') renderLevels();
     if (id === 'random') renderRandom();
     if (window.AmazeScroll) AmazeScroll.refresh();
@@ -110,6 +111,26 @@
     requestAnimationFrame(() => { const sc = $('#levelScroll'); if (keep != null) { sc.scrollTop = keep; return; } if (target && !sc.dataset.placed) { sc.scrollTop = Math.max(0, target.offsetTop - sc.clientHeight / 3); } sc.dataset.placed = ''; });
   }
 
+  // 首頁：有闖關進度就把「繼續闖關」放成唯一主按鈕，沒有進度才由「闖關模式」當主按鈕
+  function nextLevelOf(d) {
+    for (let l = 1; l <= R.LEVELS_PER_DIFFICULTY; l++) if (!starsOf(d, l)) return l;
+    return 0;
+  }
+  function renderContinue() {
+    const btn = $('#continueBtn'), story = $('#storyBtn');
+    let d = diff, l = nextLevelOf(d);
+    if (!l) { const alt = Object.keys(R.DIFFICULTIES).find((k) => nextLevelOf(k) && Object.keys(stars[k] || {}).length); if (alt) { d = alt; l = nextLevelOf(d); } }
+    const has = l > 0 && Object.keys(R.DIFFICULTIES).some((k) => Object.keys(stars[k] || {}).length);
+    btn.hidden = !has; story.classList.toggle('primary', !has);
+    if (has) { btn.dataset.d = d; btn.dataset.l = l; $('#continueDesc').textContent = T('home.continue.d', { d: dname(d), l }); }
+  }
+  const isNovice = () => Object.keys(R.DIFFICULTIES).reduce((n, k) => n + Object.keys(stars[k] || {}).length, 0) < 8;
+  let blockTipT = 0;
+  function showBlockTip(on) {
+    const tip = $('#blockTip'); clearTimeout(blockTipT); tip.hidden = !on;
+    if (on) blockTipT = setTimeout(() => { tip.hidden = true; }, 2800);
+  }
+
   /* ---------- 單機遊戲 ---------- */
   function heartSvg(full) {
     return '<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11Z" fill="' + (full ? '#ff6b8f' : '#f3dbe3') + '" stroke="#e0558a" stroke-width="1.5"/></svg>';
@@ -144,7 +165,7 @@
   }
 
   function beginSolo(next) {
-    state = next; busy = false; resInfo = null;
+    state = next; busy = false; resInfo = null; showBlockTip(false);
     levelStart = structuredClone(state);
     GameAnalytics.start({ mode: playMode === 'random' ? 'solo_random' : 'solo', difficulty: state.difficulty, players: 1 });
     hintsUsed = 0; startTimer();
@@ -154,9 +175,9 @@
   function onTap(id) {
     if (!state || state.status !== 'playing' || busy) return;
     A.unlock();
-    const res = R.tap(state, id);
+    const res = R.tap(state, id); showBlockTip(false);
     if (res.ok) { board.fly(id); A.sfx.pop(); say(T('say.fly', { n: R.remaining(state) })); }
-    else if (res.reason === 'blocked') { board.shake(id, res.blockers); const hh = $('#hearts'); hh.classList.remove('hit'); void hh.offsetWidth; hh.classList.add('hit'); A.sfx.bonk(); say(T('say.blocked') + (state.maxLives === Infinity ? '' : T('say.lives', { n: state.lives }))); }
+    else if (res.reason === 'blocked') { if (isNovice() && res.blockers.length) { board.explain(id, res.blockers[0]); showBlockTip(true); } else board.shake(id, res.blockers); const hh = $('#hearts'); hh.classList.remove('hit'); void hh.offsetWidth; hh.classList.add('hit'); A.sfx.bonk(); say(T('say.blocked') + (state.maxLives === Infinity ? '' : T('say.lives', { n: state.lives }))); }
     renderHud();
     if (state.status !== 'playing') { busy = true; stopTimer(); const cur = state; setTimeout(() => { if (state === cur && !$('#game').hidden) showResult(); }, state.status === 'won' ? 650 : 450); }
   }
@@ -287,6 +308,7 @@
   $('#resetSet').onclick = () => { if (window.LobbyChatUI) window.LobbyChatUI.setEnabled(true); settings = Object.assign({}, DEFAULTS); applySettings(); renderSettings(); };
   $('#howBtn').onclick = () => open($('#how'));
   $('#storyBtn').onclick = () => show('levels');
+  $('#continueBtn').onclick = () => { const b = $('#continueBtn'); diff = b.dataset.d; try { localStorage.setItem('amaze.diff', diff); } catch (e) {} startLevel(+b.dataset.l); };
   $('#randomBtn').onclick = () => show('random');
   $('#randomBack').onclick = () => show('home');
   $('#randomStart').onclick = () => startRandom();
@@ -294,7 +316,7 @@
   $('#onlineBtn').onclick = () => window.AmazeOnline.enter();
   $('#levelsBack').onclick = () => show('home');
   function leaveSolo(target) {
-    clearInterval(tickT); GameAnalytics.reset();
+    clearInterval(tickT); GameAnalytics.reset(); showBlockTip(false);
     $('#result').hidden = true; show(target);
   }
   const replaySolo = () => playMode === 'random' ? startRandom(true) : startLevel(level, true);
@@ -336,6 +358,7 @@
   window.I18N.onChange(() => {
     syncLobbyLink();
     const cur = document.body.dataset.screen;
+    if (cur === 'home') renderContinue();
     if (cur === 'levels') { const sc = $('#levelScroll'); renderLevels(sc.scrollTop); }
     if (cur === 'random') renderRandom();
     if (cur === 'game' && state) { renderHud(); if (resInfo && !$('#result').hidden) paintResult(); }

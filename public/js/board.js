@@ -186,6 +186,7 @@ window.AmazeBoard = (function () {
         svg.classList.add('hinting'); flash(id, 'hint', 4000);
         hintTimer = setTimeout(clearHint, 4000);
       },
+      explain: (id, blocker, ms) => { flash(id, 'shake', 400); if (blocker != null) flash(blocker, 'blocker', ms || 2600); },
       late: (id) => flash(id, 'late', 500),
       setEnabled: (v) => {
         enabled = v; svg.setAttribute('aria-disabled', String(!v));

@@ -765,3 +765,25 @@ html:lang(en) .home-support .support-label[lang="en"] { display: inline; }
 @media (max-width: 380px) {
   .lobbyLink { padding-inline: 8px; font-size: .8rem; }
 }
+
+/* ===== UX 優化：首頁續玩、鎖定關降對比、撞回原因提示 ===== */
+#continueBtn[hidden]{display:none}
+.menu .btn.big:not(.primary) .ic{box-shadow:inset 0 0 0 2px var(--line)}
+.lv[disabled]{background:transparent;border:2px dashed #ecd3dc;opacity:.45;box-shadow:none}
+.lv[disabled] b{font-weight:600;opacity:.7}
+#game{position:relative}
+.blockTip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;max-width:min(92%,420px);padding:10px 16px;border-radius:16px;background:#fff;border:3px solid #ff6b6b;color:#a62c46;font-weight:700;font-size:14px;line-height:1.35;text-align:center;box-shadow:0 4px 0 rgba(200,60,90,.25);pointer-events:none}
+.blockTip[hidden]{display:none}
+.arrow.blocker .halo{stroke-width:20;stroke:#ff4b4b;opacity:1}
+@media (max-height:640px) and (max-width:500px){
+  #home{padding-top:56px}
+  #home .logo svg{width:min(26vw,96px)}
+  #home h1{font-size:30px}
+  #home .sub{display:none}
+  #home .menu{gap:8px;margin-top:4px}
+  #home .menu .btn.big{padding:8px 14px 8px 10px;min-height:56px}
+  #home .menu .btn.big small{font-size:11px}
+}
+@media (max-height:520px) and (orientation:landscape){.blockTip{bottom:8px;left:35%;font-size:13px}}
+#storyBtn:not(.primary) .ic svg path{fill:#ffb21e;stroke:#f0a93f}
+@media (max-height:600px) and (max-width:500px){#home{padding-top:52px}#home .logo{display:none}}
