@@ -154,6 +154,7 @@
     'notice.NOTE_FULL': '席位已滿，已轉為觀戰',
 
     'rooms.empty': '目前沒有公開房間，建立一間吧！',
+    'rooms.emptyHint': '按「快速加入」：沒有空房時會自動開一間房，並加入電腦對手。',
     'rooms.seats': '{d}・{p}/{m} 位',
     'rooms.ais': '（含電腦 {n}）',
     'rooms.spec': '・觀戰 {n}',
@@ -458,6 +459,7 @@
     'notice.NOTE_FULL': 'The seats are full, so you joined as a spectator',
 
     'rooms.empty': 'No public rooms yet. Create one!',
+    'rooms.emptyHint': 'Quick Join with no open room creates one for you and adds a computer opponent.',
     'rooms.seats': '{d} · {p}/{m} players',
     'rooms.ais': function (p) { return ' (incl. ' + p.n + (p.n === 1 ? ' bot)' : ' bots)'); },
     'rooms.spec': ' · {n} watching',
@@ -765,6 +767,7 @@
     "notice.NOTE_PLAYING": "游戏进行中，先以观战身分加入；下一局可入座",
     "notice.NOTE_FULL": "席位已满，已转为观战",
     "rooms.empty": "目前没有公开房间，建立一间吧！",
+    "rooms.emptyHint": "按「快速加入」：没有空房时会自动开一间房，并加入电脑对手。",
     "rooms.seats": "{d}・{p}/{m} 位",
     "rooms.ais": "（含电脑 {n}）",
     "rooms.spec": "・观战 {n}",

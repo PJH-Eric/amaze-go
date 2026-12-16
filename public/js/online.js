@@ -174,7 +174,7 @@ window.AmazeOnline = (function () {
     count.hidden = !Number.isInteger(onlineCount);
     count.textContent = Number.isInteger(onlineCount) ? T('lobby.onlineCount', { n: onlineCount }) : '';
     const ul = $('#roomList'); ul.innerHTML = '';
-    if (!lastRooms.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = T('rooms.empty'); ul.appendChild(li); return; }
+    if (!lastRooms.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = T('rooms.empty'); const hint = document.createElement('small'); hint.className = 'emptyHint'; hint.textContent = T('rooms.emptyHint'); li.appendChild(hint); ul.appendChild(li); return; }
     lastRooms.forEach((r) => {
       const li = document.createElement('li'); li.className = 'roomRow';
       const info = document.createElement('div'); info.className = 'rinfo';
