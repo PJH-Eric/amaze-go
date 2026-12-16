@@ -76,7 +76,7 @@ window.AmazeBoard = (function () {
     const zbtn = (txt, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'zbtn'; b.textContent = txt; b.setAttribute('aria-label', label); b.onclick = fn; return b; };
     const zin = zbtn('＋', T('board.zoomIn'), () => applyZoom(zoom + 0.75));
     const zout = zbtn('－', T('board.zoomOut'), () => applyZoom(zoom - 0.75));
-    const zrot = zbtn('↻', T('board.rotate'), () => { rot = rot ? 0 : 90; try { localStorage.setItem(ROT_KEY, String(rot)); } catch (e) { /* 無法儲存時仍可旋轉 */ } if (state) { draw(state); if (!enabled) svg.querySelectorAll('.arrow').forEach((n) => n.removeAttribute('tabindex')); } });
+    const zrot = zbtn('↻', T('board.rotate'), () => { hideTip(); rot = rot ? 0 : 90; try { localStorage.setItem(ROT_KEY, String(rot)); } catch (e) { /* 無法儲存時仍可旋轉 */ } if (state) { draw(state); if (!enabled) svg.querySelectorAll('.arrow').forEach((n) => n.removeAttribute('tabindex')); } });
     zrot.classList.add('zrot'); zrot.setAttribute('aria-pressed', 'false');
     const zfit = zbtn('⤢', T('board.fit'), () => { manualZoom = false; applyZoom(1, false); fitInitialView(); });
     zfit.classList.add('zfit');
@@ -88,6 +88,20 @@ window.AmazeBoard = (function () {
     // 單機：放在底部列「重來」右邊；線上沒有底部列，維持浮在棋盤右下角
     const bar = host.querySelector('.bottombar'); if (bar) { zbar.classList.add('inbar'); bar.appendChild(zbar); } else host.appendChild(zbar);
     applyZoom(1, false);
+    // 首次橫向遊玩：提示可以旋轉盤面。只出現一次（出現當下就記錄），不擋操作，可關閉，玩家按過旋轉也會消失。
+    const TIP_KEY = 'amaze.rotTip';
+    let tipEl = null;
+    function hideTip() { if (tipEl) { tipEl.remove(); tipEl = null; if (bar) bar.classList.remove('hasRotTip'); } }
+    function maybeShowTip() {
+      if (tipEl || !bar || savedRot() !== null || wrap.clientWidth <= wrap.clientHeight) return;
+      try { if (localStorage.getItem(TIP_KEY)) return; localStorage.setItem(TIP_KEY, '1'); } catch (e) { return; }
+      tipEl = document.createElement('div'); tipEl.className = 'rotTip'; tipEl.setAttribute('role', 'note');
+      const tx = document.createElement('span'); tx.textContent = T('board.rotTip');
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'rotTipX'; x.textContent = '✕'; x.setAttribute('aria-label', T('board.rotTipClose')); x.onclick = hideTip;
+      tipEl.append(tx, x); bar.classList.add('hasRotTip'); bar.insertBefore(tipEl, bar.firstChild);
+      setTimeout(hideTip, 15000);
+    }
+    window.I18N.onChange(() => { if (tipEl) { tipEl.firstChild.textContent = T('board.rotTip'); tipEl.lastChild.setAttribute('aria-label', T('board.rotTipClose')); } });
     // 滑鼠 Ctrl＋滾輪、雙指捏合、鍵盤 + / - / 0 也能縮放
     wrap.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); applyZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
     const pts = new Map(); let d0 = 0, z0 = 1;
@@ -112,6 +126,7 @@ window.AmazeBoard = (function () {
       const W = st.w * C, H = st.h * C;
       if (fresh) {
         const pref = savedRot();
+        requestAnimationFrame(maybeShowTip);
         if (pref !== null) rot = pref;
         else if (wrap.clientWidth > wrap.clientHeight && wrap.clientHeight) rot = Math.min(wrap.clientWidth / (H + 24), wrap.clientHeight / (W + 24)) > Math.min(wrap.clientWidth / (W + 24), wrap.clientHeight / (H + 24)) * 1.25 ? 90 : 0;
         else rot = 0;

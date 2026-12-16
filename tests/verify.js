@@ -126,4 +126,11 @@ t('隨機開局：任意種子的盤型都有解、貼合遮罩', () => {
     for (const a of s.arrows) for (const [x, y] of a.cells) assert.strictEqual(s.mask[y][x], '1');
   }
 });
+t('首次橫向旋轉提示：只提示一次、可關閉、三語系齊全', () => {
+  const fs = require('fs'), path = require('path');
+  const board = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'board.js'), 'utf8');
+  assert.ok(board.includes("'amaze.rotTip'") && board.includes('rotTipX') && board.includes('savedRot() !== null'));
+  const loc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'locales.js'), 'utf8');
+  for (const k of ['board.rotTip', 'board.rotTipClose']) assert.strictEqual((loc.match(new RegExp('[\'"]' + k.replace('.', '\\.') + '[\'"]', 'g')) || []).length, 3);
+});
 console.log(`\n${n} 項規則測試通過`);
