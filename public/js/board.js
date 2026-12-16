@@ -39,14 +39,18 @@ window.AmazeBoard = (function () {
     return { poly, line: [stem].concat(pts, [tail]), tri, head, dx, dy, px, py, fc: [head[0] + dx * 11, head[1] + dy * 11] };
   }
   // 可愛臉：白眼睛＋黑瞳孔＋微笑＋粉紅腮紅（臉保持正向，方向由三角形尖端表示）
-  function face(g, cx, cy) {
-    const f = el('g', { class: 'face', transform: `translate(${cx} ${cy}) scale(.3) translate(${-cx} ${-cy})` }, g);
+  function face(g, cx, cy, rot) {
+    const f = el('g', { class: 'face', transform: `translate(${cx} ${cy}) scale(.3)${rot ? ` rotate(${-rot})` : ''} translate(${-cx} ${-cy})` }, g);
     [-1, 1].forEach((k) => { el('circle', { cx: cx + k * 6, cy: cy - 3, r: 4.6, fill: '#fff' }, f); el('circle', { cx: cx + k * 6, cy: cy - 2.6, r: 2.4, fill: '#3b2a33' }, f); });
     el('path', { d: `M${cx - 3.2} ${cy + 3.6} q3.2 3.2 6.4 0`, fill: 'none', stroke: '#3b2a33', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, f);
     [-1, 1].forEach((k) => el('circle', { cx: cx + k * 10.5, cy: cy + 3.2, r: 3.2, fill: '#ff9db8', opacity: 0.9 }, f));
   }
   function create(svg, opts) {
     let state = null, enabled = true, zoom = 1, manualZoom = false;
+    // 盤面旋轉：只轉「畫面」（SVG 變換），規則座標與箭頭方向資料不變；玩家上次的選擇存起來，沒有選擇時橫向才自動挑較大的方向。
+    let rot = 0, rootG = svg, dragged = false, pinchAt = 0;
+    const ROT_KEY = 'amaze.boardRot';
+    const savedRot = () => { try { const v = localStorage.getItem(ROT_KEY); return v === '90' ? 90 : v === '0' ? 0 : null; } catch (e) { return null; } };
     const wrap = svg.parentElement, host = wrap.parentElement;
     function applyZoom(z, manual = true) {
       const cx = (wrap.scrollLeft + wrap.clientWidth / 2) / (wrap.scrollWidth || 1), cy = (wrap.scrollTop + wrap.clientHeight / 2) / (wrap.scrollHeight || 1);
@@ -54,6 +58,7 @@ window.AmazeBoard = (function () {
       manualZoom = manual;
       svg.style.width = zoom * 100 + '%'; svg.style.height = zoom * 100 + '%';
       wrap.classList.toggle('zoomed', zoom > 1);
+      zfit.disabled = zoom <= 1;
       zin.disabled = zoom >= 3.5; zout.disabled = zoom <= 1;
       // 以目前畫面中心為準縮放（不會跳到角落）
       wrap.scrollLeft = cx * wrap.scrollWidth - wrap.clientWidth / 2; wrap.scrollTop = cy * wrap.scrollHeight - wrap.clientHeight / 2;
@@ -71,9 +76,13 @@ window.AmazeBoard = (function () {
     const zbtn = (txt, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'zbtn'; b.textContent = txt; b.setAttribute('aria-label', label); b.onclick = fn; return b; };
     const zin = zbtn('＋', T('board.zoomIn'), () => applyZoom(zoom + 0.75));
     const zout = zbtn('－', T('board.zoomOut'), () => applyZoom(zoom - 0.75));
-    const zbar = document.createElement('div'); zbar.className = 'zbar'; zbar.append(zin, zout);
+    const zrot = zbtn('↻', T('board.rotate'), () => { rot = rot ? 0 : 90; try { localStorage.setItem(ROT_KEY, String(rot)); } catch (e) { /* 無法儲存時仍可旋轉 */ } if (state) { draw(state); if (!enabled) svg.querySelectorAll('.arrow').forEach((n) => n.removeAttribute('tabindex')); } });
+    zrot.classList.add('zrot'); zrot.setAttribute('aria-pressed', 'false');
+    const zfit = zbtn('⤢', T('board.fit'), () => { manualZoom = false; applyZoom(1, false); fitInitialView(); });
+    zfit.classList.add('zfit');
+    const zbar = document.createElement('div'); zbar.className = 'zbar'; zbar.append(zin, zout, zfit, zrot);
     window.I18N.onChange(() => {   // 切換語言：只換 aria-label，不重畫棋盤
-      zin.setAttribute('aria-label', T('board.zoomIn')); zout.setAttribute('aria-label', T('board.zoomOut'));
+      zin.setAttribute('aria-label', T('board.zoomIn')); zout.setAttribute('aria-label', T('board.zoomOut')); zrot.setAttribute('aria-label', T('board.rotate')); zfit.setAttribute('aria-label', T('board.fit'));
       svg.querySelectorAll('.arrow[data-dir]').forEach((g) => g.setAttribute('aria-label', arrowLabel(+g.dataset.id, g.dataset.dir)));
     });
     // 單機：放在底部列「重來」右邊；線上沒有底部列，維持浮在棋盤右下角
@@ -83,9 +92,13 @@ window.AmazeBoard = (function () {
     wrap.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); applyZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
     const pts = new Map(); let d0 = 0, z0 = 1;
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    wrap.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { d0 = dist(); z0 = zoom; } });
-    wrap.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0) applyZoom(z0 * dist() / d0); });
-    const up = (e) => { pts.delete(e.pointerId); d0 = 0; };
+    // 拖曳平移、雙指縮放結束時不算點擊：避免手指放開在箭頭上而誤扣愛心
+    let down = null;
+    wrap.addEventListener('pointerdown', (e) => { if (!down || pts.size === 0) { dragged = false; down = { x: e.clientX, y: e.clientY }; } });
+    wrap.addEventListener('pointermove', (e) => { if (down && !dragged && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) dragged = true; });
+    wrap.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { d0 = dist(); z0 = zoom; pinchAt = Date.now(); } });
+    wrap.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0) { pinchAt = Date.now(); applyZoom(z0 * dist() / d0); } });
+    const up = (e) => { if (pts.size >= 2) pinchAt = Date.now(); pts.delete(e.pointerId); d0 = 0; if (!pts.size) down = null; };
     wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up);
     document.addEventListener('keydown', (e) => {
       if (!svg.isConnected || !wrap.offsetParent || e.target.closest('input,textarea') || document.querySelector('.modal:not([hidden]),.result:not([hidden])')) return;
@@ -94,12 +107,22 @@ window.AmazeBoard = (function () {
     const node = (id) => svg.querySelector('.arrow[data-id="' + id + '"]');
     const headOf = (id) => svg.querySelector('.head[data-id="' + id + '"]');   // 箭頭尖端畫在最上層：永遠不會被任何線條蓋住
     function draw(st) {
+      const fresh = state !== st;
       state = st; clearHint(); svg.innerHTML = ''; applyZoom(1, false); wrap.scrollLeft = 0; wrap.scrollTop = 0;
+      const W = st.w * C, H = st.h * C;
+      if (fresh) {
+        const pref = savedRot();
+        if (pref !== null) rot = pref;
+        else if (wrap.clientWidth > wrap.clientHeight && wrap.clientHeight) rot = Math.min(wrap.clientWidth / (H + 24), wrap.clientHeight / (W + 24)) > Math.min(wrap.clientWidth / (W + 24), wrap.clientHeight / (H + 24)) * 1.25 ? 90 : 0;
+        else rot = 0;
+      }
+      zrot.setAttribute('aria-pressed', String(rot === 90)); zrot.classList.toggle('on', rot === 90);
       // 新局與重玩重新評估；手動縮放後不因視窗或側欄變動而覆寫玩家選擇。
       requestAnimationFrame(() => { if (state === st) fitInitialView(); });
-      svg.setAttribute('viewBox', `-12 -12 ${st.w * C + 24} ${st.h * C + 24}`);
+      svg.setAttribute('viewBox', rot ? `${-(H + 12)} -12 ${H + 24} ${W + 24}` : `-12 -12 ${W + 24} ${H + 24}`);
+      rootG = el('g', { class: 'rot', transform: rot ? 'rotate(90)' : '' }, svg);
       // 棋盤不畫底色、不畫外框，只剩箭頭本身
-      const bodies = svg, heads = el('g', { class: 'heads', 'pointer-events': 'none' }, svg);
+      const bodies = rootG, heads = el('g', { class: 'heads', 'pointer-events': 'none' }, rootG);
       const live = st.arrows.filter((a) => !a.removed);
       // 線身外加白色細邊，相鄰線條與轉角清楚分開
       live.forEach((a) => {
@@ -109,18 +132,20 @@ window.AmazeBoard = (function () {
         const hd = el('g', { class: 'head', 'data-id': a.id }, heads);
         hd.style.setProperty('--sx', s.dx * 4 + 'px'); hd.style.setProperty('--sy', s.dy * 4 + 'px');
         g.style.setProperty('--sx', s.dx * 4 + 'px'); g.style.setProperty('--sy', s.dy * 4 + 'px');
+        el('path', { class: 'outline', d: s.poly }, g);
         el('path', { class: 'halo', d: s.poly }, g);
         el('path', { d: s.poly, fill: 'none', stroke: '#fffafc', 'stroke-width': 11, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
         el('path', { d: s.poly, fill: 'none', stroke: color, 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
         el('polygon', { points: s.tri, fill: color, stroke: color, 'stroke-width': 1.5, 'stroke-linejoin': 'miter' }, hd);
-        face(hd, s.fc[0], s.fc[1]);
+        face(hd, s.fc[0], s.fc[1], rot);
         el('path', { d: s.poly, fill: 'none', stroke: 'transparent', 'stroke-width': 22, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
         const tap = () => enabled && opts.onTap(a.id);
+        const tapClick = () => { if (dragged || Date.now() - pinchAt < 450) return; tap(); };
         const lift = (on) => { g.classList.toggle('lift', on); hd.classList.toggle('lift', on); };
         g.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse' || !enabled) return; if (g.nextSibling !== heads) bodies.insertBefore(g, heads); lift(true); });   // 滑鼠移上去：浮起
         g.addEventListener('pointerleave', () => lift(false));
         g.addEventListener('focus', () => lift(true)); g.addEventListener('blur', () => lift(false));
-        g.addEventListener('click', tap);
+        g.addEventListener('click', tapClick);
         g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } });
       });
     }
@@ -139,18 +164,19 @@ window.AmazeBoard = (function () {
       const P = base.concat([far]); cum.push(Lb + Math.hypot(far[0] - end[0], far[1] - end[1]));
       const at = (u) => { for (let i = 1; i < P.length; i++) if (u <= cum[i] || i === P.length - 1) { const t = (u - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t, i]; } };
       const clip = (u0, u1) => { const A = at(Math.max(0, u0)), B = at(u1), pts = [[A[0], A[1]]]; for (let i = A[2]; i < B[2]; i++) pts.push(P[i]); pts.push([B[0], B[1]]); return pts; };
-      const g = el('g', { class: 'snake' }, svg);
+      const g = el('g', { class: 'snake' }, rootG);
+      const outP = el('path', { class: 'outline on', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
       const edgeP = el('path', { fill: 'none', stroke: '#fffafc', 'stroke-width': 11, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
       const bodyP = el('path', { fill: 'none', stroke: color, 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
       const hg = el('g', {}, g);
       el('polygon', { points: '10,0 -1,9.5 -1,-9.5', fill: color, stroke: color, 'stroke-width': 1.5, 'stroke-linejoin': 'miter' }, hg);
-      const fg = el('g', {}, g); face(fg, 0, 0);
+      const fg = el('g', {}, g); face(fg, 0, 0, rot);
       n.style.visibility = 'hidden'; n.style.pointerEvents = 'none'; const hd0 = headOf(id); hd0 && (hd0.style.visibility = 'hidden');
       const dur = Math.max(420, Math.min(950, 320 + (uEnd - Lb) * 0.5)), t0 = performance.now();
       const frame = (now) => {
         const k = Math.max(0, Math.min(1, (now - t0) / dur)), u = Lb + (uEnd - Lb) * Math.pow(k, 1.7);   // 越滑越快
         const pts = clip(u - Lb, u), d = rounded(pts, 9);
-        edgeP.setAttribute('d', d); bodyP.setAttribute('d', d);
+        outP.setAttribute('d', d); edgeP.setAttribute('d', d); bodyP.setAttribute('d', d);
         const hp = pts[pts.length - 1];
         hg.setAttribute('transform', `translate(${hp[0]} ${hp[1]}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`);
         fg.setAttribute('transform', `translate(${hp[0] + dx * 3} ${hp[1] + dy * 3})`);
@@ -169,16 +195,17 @@ window.AmazeBoard = (function () {
       all.forEach((e) => e.classList.remove(cls)); void n.getBBox(); all.forEach((e) => e.classList.add(cls)); setTimeout(() => all.forEach((e) => e.classList.remove(cls)), ms);
     }
     return {
-      draw, fly,
-      shake: (id, blockers) => { flash(id, 'shake', 400); (blockers || []).forEach((b) => flash(b, 'blocker', 700)); },
+      draw, fly, get rotation() { return rot; },
+      shake: (id, blockers) => { flash(id, 'picked', 900); flash(id, 'shake', 400); (blockers || []).forEach((b) => flash(b, 'blocker', 700)); },
       hint: (id) => {
         const n = node(id), a = state && state.arrows[id]; if (!n || !a) return;
         clearHint();
         // 放大狀態下先把被提示的箭頭捲到畫面中央
         if (wrap.scrollWidth > wrap.clientWidth || wrap.scrollHeight > wrap.clientHeight) {
-          const [cx, cy] = shape(a).head, vb = svg.viewBox.baseVal;
-          wrap.scrollLeft = (cx + 12) / vb.width * wrap.scrollWidth - wrap.clientWidth / 2;
-          wrap.scrollTop = (cy + 12) / vb.height * wrap.scrollHeight - wrap.clientHeight / 2;
+          const [hx0, hy0] = shape(a).head, vb = svg.viewBox.baseVal;
+          const [cx, cy] = rot ? [-hy0, hx0] : [hx0, hy0];
+          wrap.scrollLeft = (cx - vb.x) / vb.width * wrap.scrollWidth - wrap.clientWidth / 2;
+          wrap.scrollTop = (cy - vb.y) / vb.height * wrap.scrollHeight - wrap.clientHeight / 2;
         }
         const heads = svg.querySelector('.heads'), [hx, hy] = shape(a).head;
         const ring = el('g', { class: 'hintRing', transform: `translate(${hx} ${hy})` }, heads);
@@ -186,7 +213,7 @@ window.AmazeBoard = (function () {
         svg.classList.add('hinting'); flash(id, 'hint', 4000);
         hintTimer = setTimeout(clearHint, 4000);
       },
-      explain: (id, blocker, ms) => { flash(id, 'shake', 400); if (blocker != null) flash(blocker, 'blocker', ms || 2600); },
+      explain: (id, blocker, ms) => { flash(id, 'picked', 900); flash(id, 'shake', 400); if (blocker != null) flash(blocker, 'blocker', ms || 2600); },
       late: (id) => flash(id, 'late', 500),
       setEnabled: (v) => {
         enabled = v; svg.setAttribute('aria-disabled', String(!v));

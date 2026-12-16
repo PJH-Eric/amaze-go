@@ -787,3 +787,18 @@ html:lang(en) .home-support .support-label[lang="en"] { display: inline; }
 @media (max-height:520px) and (orientation:landscape){.blockTip{bottom:8px;left:35%;font-size:13px}}
 #storyBtn:not(.primary) .ic svg path{fill:#ffb21e;stroke:#f0a93f}
 @media (max-height:600px) and (max-width:500px){#home{padding-top:52px}#home .logo{display:none}}
+
+/* 局內畫面（第二輪）：旋轉盤面、回全圖、點選時的白色路徑描邊 */
+.zbtn.zrot.on{background:var(--sky);border-color:var(--sky);color:#fff}
+.zbar.inbar{flex-wrap:wrap;justify-content:center}
+.arrow .outline{fill:none;stroke:#fff;stroke-width:15.5;stroke-linecap:round;stroke-linejoin:round;opacity:0;filter:drop-shadow(0 0 1.4px rgba(90,50,80,.75));pointer-events:none}
+.arrow.picked .outline,.snake .outline.on{opacity:1}
+.head.picked{filter:drop-shadow(0 0 1.4px #fff) drop-shadow(0 0 1.4px rgba(90,50,80,.75))}
+.snake .outline.on{stroke-width:15.5;filter:drop-shadow(0 0 1.4px rgba(90,50,80,.75))}
+@media (max-width:480px) and (orientation:portrait){
+  #game .bottombar{flex-wrap:nowrap;gap:6px}
+  #game .bottombar .btn{flex:1 1 0;min-width:0;padding:6px 6px;font-size:14px}
+  #game .zbar.inbar{flex-wrap:nowrap;flex:0 0 auto;gap:4px}
+  #game .zbar.inbar .zbtn{width:44px;height:44px;font-size:22px}
+  #game .zbtn.zrot:not(.on){display:none}
+}
