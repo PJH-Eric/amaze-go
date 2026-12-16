@@ -95,3 +95,9 @@
 /* 大廳替浮動延遲框預留空間；對戰頁已將徽章整合進狀態區。 */
 html.latency-on #lobby .topbar { padding-right: 132px; }
 @media (max-height:520px) and (orientation:landscape) { html.latency-on #lobby .topbar { padding-right: 126px; } }
+
+/* 窄手機的大廳：徽章移到設定鈕下方一排，不壓到頁面標題 */
+@media (max-width: 420px) {
+  html:has(#lobby:not([hidden])) #network-latency.is-docked { top: calc(74px + env(safe-area-inset-top)) !important; right: 12px !important; }
+  html.latency-on #lobby .topbar { padding-right: 112px !important; }
+}
